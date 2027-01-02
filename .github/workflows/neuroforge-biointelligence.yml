@@ -1,0 +1,89 @@
+name: NEUROFORGE BIOINTELLIGENCE-001
+
+on:
+  push:
+    branches:
+      - research/biointelligence-generational-001
+    paths:
+      - "research/neuroforge/biointelligence/**"
+      - ".github/workflows/neuroforge-biointelligence.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reproducibility-and-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run unit tests
+        run: python -m unittest discover -s research/neuroforge/biointelligence -p 'test_*.py' -v
+      - name: Run 30-seed baseline and migration benchmarks
+        run: |
+          python - <<'PY'
+          import csv
+          import statistics
+          import sys
+          from collections import defaultdict
+          from pathlib import Path
+          sys.path.insert(0, "research/neuroforge/biointelligence")
+          from generational_ecosystem import run_experiment
+          from migration_experiment import run_migration_experiment
+
+          baseline_rows, migration_rows = [], []
+          seed_means = defaultdict(list)
+          for seed in range(30):
+              b = run_experiment(generations=30, population_size=24,
+                                 episodes_per_agent=20, seed=seed,
+                                 shift_generation=15)
+              m = run_migration_experiment(generations=30,
+                                           population_per_habitat=24,
+                                           episodes_per_agent=20, seed=seed,
+                                           shift_generation=15,
+                                           migration_fraction=0.2)
+              baseline_rows.extend(dict(seed=seed, **r) for r in b)
+              migration_rows.extend(dict(seed=seed, **r) for r in m)
+              for label, rows in (("baseline", b), ("migration", m)):
+                  groups = defaultdict(list)
+                  for row in rows:
+                      phase = "pre_shift" if int(row["generation"]) < 15 else "post_shift"
+                      groups[(row["strategy"], phase)].append(float(row["mean_reward"]))
+                  for (strategy, phase), values in groups.items():
+                      seed_means[(label, strategy, phase)].append(statistics.mean(values))
+
+          for filename, rows in (
+              ("biointelligence_001_baseline_raw.csv", baseline_rows),
+              ("biointelligence_002_migration_raw.csv", migration_rows),
+          ):
+              with Path(filename).open("w", newline="", encoding="utf-8") as f:
+                  writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+                  writer.writeheader()
+                  writer.writerows(rows)
+
+          with Path("biointelligence_seed_summary.csv").open("w", newline="", encoding="utf-8") as f:
+              fields = ["experiment", "strategy", "phase", "mean_reward_across_seeds", "sd_across_seed_means", "n_seeds"]
+              writer = csv.DictWriter(f, fieldnames=fields)
+              writer.writeheader()
+              for (experiment, strategy, phase), values in sorted(seed_means.items()):
+                  writer.writerow({
+                      "experiment": experiment, "strategy": strategy, "phase": phase,
+                      "mean_reward_across_seeds": f"{statistics.mean(values):.6f}",
+                      "sd_across_seed_means": f"{statistics.stdev(values):.6f}",
+                      "n_seeds": len(values),
+                  })
+                  print(f"{experiment:9} {strategy:20} {phase:9} mean={statistics.mean(values):.5f} sd={statistics.stdev(values):.5f} n={len(values)}")
+          PY
+      - name: Upload reproducible raw data and summary
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuroforge-biointelligence-30-seed-benchmarks
+          path: |
+            biointelligence_001_baseline_raw.csv
+            biointelligence_002_migration_raw.csv
+            biointelligence_seed_summary.csv
+          if-no-files-found: error
