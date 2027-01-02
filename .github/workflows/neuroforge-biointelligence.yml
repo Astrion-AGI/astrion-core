@@ -183,6 +183,9 @@ jobs:
               ("global_broadcast", "global_communication"),
               ("global_broadcast", "global_random_peer"),
               ("global_selective_trust", "global_noisy_communication"),
+              ("global_adaptive_similarity", "global_broadcast"),
+              ("global_adaptive_diversity", "global_broadcast"),
+              ("global_adaptive_similarity", "global_adaptive_diversity"),
           )
           with Path("biointelligence_003_planned_contrasts.csv").open("w", newline="", encoding="utf-8") as f:
               fields = ["condition_a", "condition_b", "phase", "mean_paired_difference",
