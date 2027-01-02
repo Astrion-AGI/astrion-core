@@ -1,0 +1,66 @@
+name: NEUROFORGE BIOINTELLIGENCE-001
+
+on:
+  push:
+    branches:
+      - research/biointelligence-generational-001
+    paths:
+      - "research/neuroforge/biointelligence/**"
+      - ".github/workflows/neuroforge-biointelligence.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reproducibility-and-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run unit tests
+        run: python -m unittest discover -s research/neuroforge/biointelligence -p 'test_*.py' -v
+      - name: Run 30-seed benchmark
+        run: |
+          python - <<'PY'
+          import csv
+          import statistics
+          from pathlib import Path
+          import sys
+          sys.path.insert(0, "research/neuroforge/biointelligence")
+          from generational_ecosystem import run_experiment
+
+          rows = []
+          for seed in range(30):
+              rows.extend(run_experiment(
+                  generations=60,
+                  population_size=36,
+                  episodes_per_agent=40,
+                  seed=seed,
+                  shift_generation=30,
+              ))
+          output = Path("biointelligence_30_seed_results.csv")
+          with output.open("w", newline="", encoding="utf-8") as f:
+              writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+              writer.writeheader()
+              writer.writerows(rows)
+
+          print("strategy,phase,mean_reward,sd_across_seed_generation_habitat_cells")
+          for strategy in sorted({r["strategy"] for r in rows}):
+              for phase, predicate in (
+                  ("pre_shift", lambda r: int(r["generation"]) < 30),
+                  ("post_shift", lambda r: int(r["generation"]) >= 30),
+              ):
+                  values = [float(r["mean_reward"]) for r in rows
+                            if r["strategy"] == strategy and predicate(r)]
+                  print(f"{strategy},{phase},{statistics.mean(values):.5f},{statistics.stdev(values):.5f}")
+          PY
+      - name: Upload raw benchmark results
+        uses: actions/upload-artifact@v4
+        with:
+          name: biointelligence-001-30-seed-results
+          path: biointelligence_30_seed_results.csv
+          if-no-files-found: error
