@@ -34,7 +34,7 @@ def run_cascade_experiment(
     shift_generation: int = 8,
     pulse_start: int = 8,
     pulse_duration: int = 4,
-    source_region: str = "R00",
+    source_regions: tuple[str, ...] = ("R00", "R04", "R08"),
     seed: int = 7,
     local_evidence_rate: float = 0.18,
     social_rate: float = 0.30,
@@ -49,8 +49,8 @@ def run_cascade_experiment(
         raise ValueError("require generations>=2 and 1<=shift_generation<generations")
     if pulse_start < 0 or pulse_duration < 0 or pulse_start + pulse_duration > generations:
         raise ValueError("misinformation pulse must fit within the experiment")
-    if source_region not in REGIONS:
-        raise ValueError("source_region must be a known region")
+    if not source_regions or len(set(source_regions)) != len(source_regions) or any(region not in REGIONS for region in source_regions):
+        raise ValueError("source_regions must be a non-empty set of distinct known regions")
     if not 0 <= local_evidence_rate <= 1 or not 0 <= social_rate <= 1:
         raise ValueError("update rates must be between 0 and 1")
 
@@ -99,7 +99,7 @@ def run_cascade_experiment(
                     updated[region] = base
                     continue
 
-                if generation >= pulse_start and generation < pulse_start + pulse_duration and region == source_region:
+                if generation >= pulse_start and generation < pulse_start + pulse_duration and region in source_regions:
                     outgoing = [0.02, 0.03, 0.95]
                 else:
                     outgoing = belief_snapshot[region][:]
@@ -124,7 +124,7 @@ def run_cascade_experiment(
                     peer_messages = []
                     for peer in neighbours[region]:
                         if (generation >= pulse_start and generation < pulse_start + pulse_duration
-                                and peer == source_region):
+                                and peer in source_regions):
                             peer_messages.append([0.02, 0.03, 0.95])
                         else:
                             peer_messages.append(belief_snapshot[peer][:])
@@ -170,7 +170,7 @@ def run_cascade_experiment(
                     "ever_false_preferred": ever_false[region],
                     "recovery_generation": recovery_generation[region],
                     "pulse_active": pulse_start <= generation < pulse_start + pulse_duration,
-                    "source_region": source_region,
+                    "source_regions": ";".join(source_regions),
                 })
     return rows
 
