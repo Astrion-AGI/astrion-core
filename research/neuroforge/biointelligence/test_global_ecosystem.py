@@ -14,7 +14,7 @@ class GlobalEcosystemTests(unittest.TestCase):
     def test_experiment_covers_every_region_and_strategy(self):
         rows = run_global_experiment(generations=3, population_per_region=4,
                                      episodes_per_agent=3, shift_generation=1)
-        self.assertEqual(len(rows), 3 * len(GLOBAL_REGIONS) * 3)
+        self.assertEqual(len(rows), 4 * len(GLOBAL_REGIONS) * 3)
         self.assertEqual({r["strategy"] for r in rows},
                          {"global_isolated", "global_migration_reset", "global_migration_memory", "global_communication"})
         self.assertEqual({r["region"] for r in rows}, set(GLOBAL_REGIONS))
