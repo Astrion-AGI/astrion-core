@@ -342,6 +342,9 @@ jobs:
                               if row["generation"] == generation) / 12
                           for generation in range(8, 24)
                       ),
+                      "mean_false_belief_post_shift": statistics.mean(
+                          float(row["false_belief"]) for row in post
+                      ),
                       "final_ever_false_reach": sum(
                           bool(row["ever_false_preferred"]) for row in final
                       ) / 12,
@@ -356,7 +359,8 @@ jobs:
               writer.writerows(raw)
 
           metrics = ("peak_false_prevalence", "mean_false_prevalence_post_shift",
-                     "final_ever_false_reach", "mean_target_belief_post_shift")
+                     "mean_false_belief_post_shift", "final_ever_false_reach",
+                     "mean_target_belief_post_shift")
           with Path("biointelligence_005_information_cascade_summary.csv").open("w", newline="", encoding="utf-8") as f:
               fields = ["strategy", "metric", "mean_across_seeds", "sd_across_seeds", "n_seeds"]
               writer = csv.DictWriter(f, fieldnames=fields)
