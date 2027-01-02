@@ -92,6 +92,7 @@ jobs:
 
           raw = []
           seed_region = {}
+          seed_region_entropy = {}
           strategies = (
               "global_isolated", "global_migration_reset", "global_migration_memory",
               "global_communication", "global_broadcast", "global_random_peer",
@@ -109,11 +110,17 @@ jobs:
               raw.extend(dict(seed=seed, **row) for row in rows)
               regions = sorted({row["region"] for row in rows})
               by_condition_region_phase = defaultdict(list)
+              by_condition_region_phase_entropy = defaultdict(list)
               for row in rows:
                   phase = "pre_shift" if int(row["generation"]) < 10 else "post_shift"
-                  by_condition_region_phase[(row["strategy"], row["region"], phase)].append(float(row["mean_reward"]))
+                  key = (row["strategy"], row["region"], phase)
+                  by_condition_region_phase[key].append(float(row["mean_reward"]))
+                  by_condition_region_phase_entropy[key].append(float(row["preferred_action_entropy"]))
               for (strategy, region, phase), values in by_condition_region_phase.items():
                   seed_region[(seed, strategy, region, phase)] = statistics.mean(values)
+                  seed_region_entropy[(seed, strategy, region, phase)] = statistics.mean(
+                      by_condition_region_phase_entropy[(strategy, region, phase)]
+                  )
 
           aggregate = defaultdict(list)
           for seed in range(30):
@@ -121,6 +128,23 @@ jobs:
                   for phase in ("pre_shift", "post_shift"):
                       values = [seed_region[(seed, strategy, region, phase)] for region in regions]
                       aggregate[(strategy, phase)].append(statistics.mean(values))
+
+          entropy_aggregate = defaultdict(list)
+          for seed in range(30):
+              for strategy in strategies:
+                  for phase in ("pre_shift", "post_shift"):
+                      values = [seed_region_entropy[(seed, strategy, region, phase)] for region in regions]
+                      entropy_aggregate[(strategy, phase)].append(statistics.mean(values))
+
+          with Path("biointelligence_003_population_diversity_summary.csv").open("w", newline="", encoding="utf-8") as f:
+              fields = ["strategy", "phase", "mean_preferred_action_entropy", "sd_across_seed_means", "n_seeds"]
+              writer = csv.DictWriter(f, fieldnames=fields)
+              writer.writeheader()
+              for (strategy, phase), values in sorted(entropy_aggregate.items()):
+                  writer.writerow({"strategy": strategy, "phase": phase,
+                                   "mean_preferred_action_entropy": f"{statistics.mean(values):.6f}",
+                                   "sd_across_seed_means": f"{statistics.stdev(values):.6f}",
+                                   "n_seeds": len(values)})
 
           with Path("biointelligence_003_global_communication_raw.csv").open("w", newline="", encoding="utf-8") as f:
               writer = csv.DictWriter(f, fieldnames=list(raw[0]))
@@ -295,6 +319,7 @@ jobs:
             biointelligence_003_region_summary.csv
             biointelligence_003_paired_effects.csv
             biointelligence_003_planned_contrasts.csv
+            biointelligence_003_population_diversity_summary.csv
             biointelligence_004_environment_maps_raw.csv
             biointelligence_004_environment_maps_summary.csv
             biointelligence_004_environment_maps_paired.csv
