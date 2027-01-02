@@ -36,15 +36,16 @@ These are task-specific measures, not general intelligence scores. Repeat with m
 This separates the effect of movement from the effect of carrying knowledge between environments. It is still an abstract mechanism test, not a biological migration model. Migrants move cyclically between habitats; no geography, routes, communication language, or real animal data are represented.
 
 ## BIOINTELLIGENCE-003: global communication and trust
-`global_ecosystem.py` compares eight conditions across 12 abstract regions:
+`global_ecosystem.py` compares nine conditions across 12 abstract regions:
 1. `global_isolated`: no migration or information exchange.
 2. `global_migration_reset`: agents migrate to adjacent regions with learned values reset.
 3. `global_migration_memory`: agents migrate while retaining learned values.
 4. `global_communication`: exchange with adjacent regions.
 5. `global_broadcast`: exchange with all other regions.
 6. `global_random_peer`: exchange with three randomly selected peers.
-7. `global_noisy_communication`: adjacent-region messages receive Gaussian noise (standard deviation 0.15).
-8. `global_selective_trust`: adjacent-region messages are weighted less when they disagree with local estimates.
+7. `global_bandwidth_limited`: exchange with one randomly selected adjacent region per round.
+8. `global_noisy_communication`: adjacent-region messages receive Gaussian noise (standard deviation 0.15).
+9. `global_selective_trust`: adjacent-region messages are weighted less when they disagree with local estimates.
 
 Communication uses simultaneous snapshots to prevent region-order effects. The standard blend is 75% local estimate and 25% received estimate; selective trust scales the received share by inverse disagreement. This is a deliberately simple trust heuristic, not a validated model of social trust. Noisy and selective-trust conditions test robustness when information is unreliable.
 
