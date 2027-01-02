@@ -181,6 +181,24 @@ The benchmark records false-belief prevalence, mean false belief, target belief 
 
 A region's recovery generation is recorded only if it previously preferred the misleading action and later stops preferring it. Regions that never adopt the false preference are not incorrectly counted as having recovered.
 
+### BIOINTELLIGENCE-005 first 30-seed pilot (five strategies)
+
+The first successful 30-seed run used three separated misinformation sources, a four-generation pulse beginning at the environmental shift, and a twelve-region synthetic network. It compared the first five strategies before the freshness-weighted provenance arm was added.
+
+| Strategy | Mean target belief after shift | Mean false belief after shift | Peak false-preference prevalence |
+|---|---:|---:|---:|
+| Local only | 0.7113 | 0.0175 | 0.0000 |
+| Naive diffusion | 0.5882 | 0.1328 | 0.0444 |
+| Provenance deduplicated | 0.4650 | 0.1063 | 0.0000 |
+| Minority reservoir | 0.5179 | 0.1124 | 0.0000 |
+| Evidence priority | 0.8211 | 0.0702 | 0.0167 |
+
+Paired seed-level comparisons against naive diffusion show that evidence priority increased mean post-shift target belief by 0.2329 (95% CI 0.2320–0.2337) and reduced mean false belief by 0.0627 (95% CI -0.0635 to -0.0619). The simple provenance-deduplicated condition reduced false belief by 0.0266 (95% CI -0.0271 to -0.0260) but reduced target belief by 0.1232 (95% CI -0.1240 to -0.1224). In this implementation, equal-weight averaging of all unique sources retained stale information and slowed adaptation. This is why source identity alone is not enough: information age and current evidence quality also matter.
+
+False-preference spread was limited even under the coordinated pulse: naive diffusion reached a mean 4.72% of regions cumulatively, and its peak false-preference prevalence was 4.44%. Mean false belief is therefore an important earlier warning signal than a binary count of regions that switch their preferred action. The intervention called evidence priority is a task-specific increase in local evidence weight after a detected environmental change; it is not a biological trust mechanism.
+
+These are initial pilot results, not final conclusions. The next run adds freshness-weighted provenance to test whether deduplicating sources while discounting old records can reduce false influence without preserving obsolete beliefs. All findings remain specific to this simulator, topology, source placement, pulse duration and abrupt shift; the intervals are exploratory and unadjusted for multiple comparisons.
+
 ## BIOINTELLIGENCE-006 research design
 
 The next research programme is a multigenerational cultural-network experiment, grounded in evidence on parent-to-young migration learning, cetacean vocal and foraging traditions, multilevel societies, social-network/culture co-evolution and the distinct informational versus social functions of conformity. The full proposed model, hypotheses, factors, outcomes, controls and staged implementation plan are in [BIOINTELLIGENCE-006_RESEARCH_DESIGN.md](BIOINTELLIGENCE-006_RESEARCH_DESIGN.md). It is a design document only; implementation and empirical results do not yet exist.
