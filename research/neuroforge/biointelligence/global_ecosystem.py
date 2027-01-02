@@ -65,7 +65,7 @@ def run_global_experiment(
     migration_fraction: float = 0.2,
     epsilon: float = 0.15,
 ) -> list[dict[str, Any]]:
-    """Compare isolation, migration, and three communication topologies."""
+    """Compare isolation, migration, communication topology, noise and trust."""
     if generations < 1 or population_per_region < 2 or episodes_per_agent < 1:
         raise ValueError("generations>=1, population_per_region>=2 and episodes_per_agent>=1 required")
     if not 0 <= migration_fraction <= 1 or not 0 <= epsilon <= 1:
@@ -85,6 +85,8 @@ def run_global_experiment(
         "global_communication",
         "global_broadcast",
         "global_random_peer",
+        "global_noisy_communication",
+        "global_selective_trust",
     )
     rows: list[dict[str, Any]] = []
     for strategy in strategies:
@@ -115,9 +117,12 @@ def run_global_experiment(
                     "environment_shifted": generation >= shift_generation,
                 })
 
-            if strategy in ("global_communication", "global_broadcast", "global_random_peer"):
-                # Snapshot first, then update: no region can read another region's
-                # already-updated values during the same communication round.
+            communication_strategies = (
+                "global_communication", "global_broadcast", "global_random_peer",
+                "global_noisy_communication", "global_selective_trust",
+            )
+            if strategy in communication_strategies:
+                # Simultaneous snapshots prevent region-order effects.
                 snapshots = {
                     region: tuple(
                         sum(agent.values[action] for agent in populations[region]) /
@@ -126,22 +131,32 @@ def run_global_experiment(
                     for region in regions
                 }
                 for region in regions:
-                    if strategy == "global_communication":
-                        peers = adjacency[region]
-                    elif strategy == "global_broadcast":
+                    if strategy == "global_broadcast":
                         peers = [peer for peer in regions if peer != region]
-                    else:
+                    elif strategy == "global_random_peer":
                         peers = communication_rng.sample(
                             [peer for peer in regions if peer != region],
                             k=min(3, len(regions) - 1),
                         )
-                    message = tuple(
+                    else:
+                        peers = adjacency[region]
+                    message = [
                         sum(snapshots[peer][action] for peer in peers) / len(peers)
                         for action in range(3)
-                    )
+                    ]
+                    if strategy == "global_noisy_communication":
+                        message = [value + communication_rng.gauss(0.0, 0.15)
+                                   for value in message]
                     for agent in populations[region]:
+                        weight = 0.25
+                        if strategy == "global_selective_trust":
+                            disagreement = sum(
+                                abs(agent.values[action] - message[action])
+                                for action in range(3)
+                            ) / 3
+                            weight *= 1.0 / (1.0 + disagreement)
                         agent.values = [
-                            0.75 * agent.values[action] + 0.25 * message[action]
+                            (1.0 - weight) * agent.values[action] + weight * message[action]
                             for action in range(3)
                         ]
 
