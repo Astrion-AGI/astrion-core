@@ -65,7 +65,7 @@ def run_cascade_experiment(
         beliefs = {region: [0.92, 0.04, 0.04] for region in REGIONS}
         # Provenance maps retain one current record per original region.
         provenance = {
-            region: {region: beliefs[region][:]} for region in REGIONS
+            region: {region: (-1, beliefs[region][:])} for region in REGIONS
         }
         ever_false = {region: False for region in REGIONS}
         recovery_generation: dict[str, int | None] = {region: None for region in REGIONS}
@@ -77,7 +77,7 @@ def run_cascade_experiment(
             updated = {}
             belief_snapshot = {region: beliefs[region][:] for region in REGIONS}
             provenance_snapshot = {
-                region: {origin: message[:] for origin, message in records.items()}
+                region: {origin: (stamp, message[:]) for origin, (stamp, message) in records.items()}
                 for region, records in provenance.items()
             }
             updated_provenance = {}
@@ -107,14 +107,15 @@ def run_cascade_experiment(
                 # Refresh this region's own provenance record, then merge neighbour
                 # records by source identity so replicated copies are not double-counted.
                 local_records = dict(provenance_snapshot[region])
-                local_records[region] = outgoing[:]
+                local_records[region] = (generation, outgoing[:])
                 if strategy in ("provenance_deduplicated", "minority_reservoir"):
                     merged = dict(local_records)
                     for peer in neighbours[region]:
-                        for origin, message in provenance_snapshot[peer].items():
-                            merged.setdefault(origin, message[:])
+                        for origin, record in provenance_snapshot[peer].items():
+                            if origin not in merged or record[0] > merged[origin][0]:
+                                merged[origin] = (record[0], record[1][:])
                     updated_provenance[region] = merged
-                    source_messages = list(merged.values())
+                    source_messages = [record[1] for record in merged.values()]
                     social = [
                         sum(message[action] for message in source_messages) / len(source_messages)
                         for action in range(3)
