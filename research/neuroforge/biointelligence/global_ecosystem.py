@@ -101,6 +101,8 @@ def run_global_experiment(
         "global_broadcast",
         "global_random_peer",
         "global_bandwidth_limited",
+        "global_adaptive_similarity",
+        "global_adaptive_diversity",
         "global_noisy_communication",
         "global_selective_trust",
     )
@@ -136,7 +138,8 @@ def run_global_experiment(
 
             communication_strategies = (
                 "global_communication", "global_broadcast", "global_random_peer",
-                "global_bandwidth_limited", "global_noisy_communication", "global_selective_trust",
+                "global_bandwidth_limited", "global_adaptive_similarity",
+                "global_adaptive_diversity", "global_noisy_communication", "global_selective_trust",
             )
             if strategy in communication_strategies:
                 # Simultaneous snapshots prevent region-order effects.
@@ -157,6 +160,16 @@ def run_global_experiment(
                         )
                     elif strategy == "global_bandwidth_limited":
                         peers = [communication_rng.choice(adjacency[region])]
+                    elif strategy in ("global_adaptive_similarity", "global_adaptive_diversity"):
+                        distances = {
+                            peer: sum(abs(snapshots[region][action] - snapshots[peer][action])
+                                      for action in range(3))
+                            for peer in regions if peer != region
+                        }
+                        reverse = strategy == "global_adaptive_diversity"
+                        peers = sorted(distances, key=lambda peer: (
+                            -distances[peer] if reverse else distances[peer], peer
+                        ))[:3]
                     else:
                         peers = adjacency[region]
                     message = [
