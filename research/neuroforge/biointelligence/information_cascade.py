@@ -42,8 +42,9 @@ def run_cascade_experiment(
     """Run matched strategies under one post-shift misinformation pulse.
 
     Before the shift, action 0 is correct. After it, action 1 is correct.
-    During the pulse, one region transmits a confident but false action-2 signal.
-    All strategies receive the same local-evidence schedule and network topology.
+    During the pulse, three separated source regions transmit a confident but
+    false action-2 signal. All strategies receive the same local-evidence schedule
+    and network topology.
     """
     if generations < 2 or not 1 <= shift_generation < generations:
         raise ValueError("require generations>=2 and 1<=shift_generation<generations")
@@ -72,8 +73,6 @@ def run_cascade_experiment(
 
         for generation in range(generations):
             target = 0 if generation < shift_generation else 1
-            evidence = [0.0, 0.0, 0.0]
-            evidence[target] = 1.0
             updated = {}
             belief_snapshot = {region: beliefs[region][:] for region in REGIONS}
             provenance_snapshot = {
