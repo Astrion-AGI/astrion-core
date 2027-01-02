@@ -211,6 +211,7 @@ jobs:
               ("global_adaptive_diversity", "global_broadcast"),
               ("global_adaptive_similarity", "global_adaptive_diversity"),
               ("global_entropy_guard", "global_broadcast"),
+              ("global_entropy_guard", "global_isolated"),
               ("global_entropy_guard", "global_adaptive_similarity"),
           )
           with Path("biointelligence_003_planned_contrasts.csv").open("w", newline="", encoding="utf-8") as f:
