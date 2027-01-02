@@ -6,7 +6,6 @@ beliefs and records the spread of a deliberately misleading signal.
 """
 from __future__ import annotations
 
-import math
 import random
 from typing import Any
 
@@ -76,6 +75,12 @@ def run_cascade_experiment(
             evidence = [0.0, 0.0, 0.0]
             evidence[target] = 1.0
             updated = {}
+            belief_snapshot = {region: beliefs[region][:] for region in REGIONS}
+            provenance_snapshot = {
+                region: {origin: message[:] for origin, message in records.items()}
+                for region, records in provenance.items()
+            }
+            updated_provenance = {}
             for region in REGIONS:
                 local_rate = local_evidence_rate
                 if strategy == "evidence_priority" and generation >= shift_generation:
@@ -86,7 +91,7 @@ def run_cascade_experiment(
                     sampled[target] = 1.0
                 sampled = _normalise(sampled)
                 base = _normalise([
-                    (1 - local_rate) * beliefs[region][i] + local_rate * sampled[i]
+                    (1 - local_rate) * belief_snapshot[region][i] + local_rate * sampled[i]
                     for i in range(3)
                 ])
 
@@ -97,17 +102,18 @@ def run_cascade_experiment(
                 if generation >= pulse_start and generation < pulse_start + pulse_duration and region == source_region:
                     outgoing = [0.02, 0.03, 0.95]
                 else:
-                    outgoing = beliefs[region][:]
+                    outgoing = belief_snapshot[region][:]
 
                 # Refresh this region's own provenance record, then merge neighbour
                 # records by source identity so replicated copies are not double-counted.
-                provenance[region][region] = outgoing[:]
+                local_records = dict(provenance_snapshot[region])
+                local_records[region] = outgoing[:]
                 if strategy in ("provenance_deduplicated", "minority_reservoir"):
-                    merged = dict(provenance[region])
+                    merged = dict(local_records)
                     for peer in neighbours[region]:
-                        for origin, message in provenance[peer].items():
+                        for origin, message in provenance_snapshot[peer].items():
                             merged.setdefault(origin, message[:])
-                    provenance[region] = merged
+                    updated_provenance[region] = merged
                     source_messages = list(merged.values())
                     social = [
                         sum(message[action] for message in source_messages) / len(source_messages)
@@ -120,11 +126,12 @@ def run_cascade_experiment(
                                 and peer == source_region):
                             peer_messages.append([0.02, 0.03, 0.95])
                         else:
-                            peer_messages.append(beliefs[peer][:])
+                            peer_messages.append(belief_snapshot[peer][:])
                     social = [
                         sum(message[action] for message in peer_messages) / len(peer_messages)
                         for action in range(3)
                     ]
+                    updated_provenance[region] = local_records
 
                 if strategy == "minority_reservoir":
                     # Preserve a small, bounded share of the strongest non-majority
@@ -141,6 +148,7 @@ def run_cascade_experiment(
                 ])
 
             beliefs = updated
+            provenance = updated_provenance
             for region in REGIONS:
                 false_preferred = max(range(3), key=lambda i: beliefs[region][i]) == 2
                 ever_false[region] = ever_false[region] or false_preferred
