@@ -309,6 +309,87 @@ jobs:
                                            "ci95_high": f"{mean+margin:.6f}",
                                            "n_paired_seeds": len(differences)})
           PY
+      - name: Run 30-seed information-cascade resilience experiment
+        run: |
+          python - <<'PY'
+          import csv
+          import statistics
+          import sys
+          from collections import defaultdict
+          from pathlib import Path
+          sys.path.insert(0, "research/neuroforge/biointelligence")
+          from information_cascade import STRATEGIES, run_cascade_experiment
+
+          raw = []
+          seed_metrics = {}
+          for seed in range(30):
+              rows = run_cascade_experiment(generations=24, shift_generation=8,
+                                            pulse_start=8, pulse_duration=4,
+                                            source_region="R00", seed=seed)
+              raw.extend(rows)
+              for strategy in STRATEGIES:
+                  selected = [row for row in rows if row["strategy"] == strategy]
+                  post = [row for row in selected if row["generation"] >= 8]
+                  final = [row for row in selected if row["generation"] == 23]
+                  seed_metrics[(seed, strategy)] = {
+                      "peak_false_prevalence": max(
+                          sum(bool(row["false_preferred"]) for row in selected
+                              if row["generation"] == generation) / 12
+                          for generation in range(24)
+                      ),
+                      "mean_false_prevalence_post_shift": statistics.mean(
+                          sum(bool(row["false_preferred"]) for row in post
+                              if row["generation"] == generation) / 12
+                          for generation in range(8, 24)
+                      ),
+                      "final_ever_false_reach": sum(
+                          bool(row["ever_false_preferred"]) for row in final
+                      ) / 12,
+                      "mean_target_belief_post_shift": statistics.mean(
+                          float(row["target_belief"]) for row in post
+                      ),
+                  }
+
+          with Path("biointelligence_005_information_cascade_raw.csv").open("w", newline="", encoding="utf-8") as f:
+              writer = csv.DictWriter(f, fieldnames=list(raw[0]))
+              writer.writeheader()
+              writer.writerows(raw)
+
+          metrics = ("peak_false_prevalence", "mean_false_prevalence_post_shift",
+                     "final_ever_false_reach", "mean_target_belief_post_shift")
+          with Path("biointelligence_005_information_cascade_summary.csv").open("w", newline="", encoding="utf-8") as f:
+              fields = ["strategy", "metric", "mean_across_seeds", "sd_across_seeds", "n_seeds"]
+              writer = csv.DictWriter(f, fieldnames=fields)
+              writer.writeheader()
+              for strategy in STRATEGIES:
+                  for metric in metrics:
+                      values = [seed_metrics[(seed, strategy)][metric] for seed in range(30)]
+                      writer.writerow({"strategy": strategy, "metric": metric,
+                                       "mean_across_seeds": f"{statistics.mean(values):.6f}",
+                                       "sd_across_seeds": f"{statistics.stdev(values):.6f}",
+                                       "n_seeds": len(values)})
+
+          with Path("biointelligence_005_information_cascade_paired.csv").open("w", newline="", encoding="utf-8") as f:
+              fields = ["strategy", "reference", "metric", "mean_paired_difference",
+                        "sd_paired_difference", "ci95_low", "ci95_high", "n_paired_seeds"]
+              writer = csv.DictWriter(f, fieldnames=fields)
+              writer.writeheader()
+              for strategy in STRATEGIES:
+                  if strategy == "naive_diffusion":
+                      continue
+                  for metric in metrics:
+                      differences = [seed_metrics[(seed, strategy)][metric] -
+                                     seed_metrics[(seed, "naive_diffusion")][metric]
+                                     for seed in range(30)]
+                      mean = statistics.mean(differences)
+                      margin = 2.045 * statistics.stdev(differences) / (len(differences) ** 0.5)
+                      writer.writerow({"strategy": strategy, "reference": "naive_diffusion",
+                                       "metric": metric, "mean_paired_difference": f"{mean:.6f}",
+                                       "sd_paired_difference": f"{statistics.stdev(differences):.6f}",
+                                       "ci95_low": f"{mean-margin:.6f}",
+                                       "ci95_high": f"{mean+margin:.6f}",
+                                       "n_paired_seeds": len(differences)})
+          PY
       - name: Upload reproducible raw data and summary
         uses: actions/upload-artifact@v4
         with:
@@ -326,4 +407,7 @@ jobs:
             biointelligence_004_environment_maps_raw.csv
             biointelligence_004_environment_maps_summary.csv
             biointelligence_004_environment_maps_paired.csv
+            biointelligence_005_information_cascade_raw.csv
+            biointelligence_005_information_cascade_summary.csv
+            biointelligence_005_information_cascade_paired.csv
           if-no-files-found: error
