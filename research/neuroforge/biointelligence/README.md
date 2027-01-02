@@ -200,6 +200,12 @@ False-preference spread was limited even under the coordinated pulse: naive diff
 
 These are initial pilot results, not final conclusions. The next run adds freshness-weighted provenance to test whether deduplicating sources while discounting old records can reduce false influence without preserving obsolete beliefs. All findings remain specific to this simulator, topology, source placement, pulse duration and abrupt shift; the intervals are exploratory and unadjusted for multiple comparisons.
 
+### BIOINTELLIGENCE-005 freshness-weighting follow-up
+
+The next six-strategy 30-seed run added exponential recency weighting to the deduplicated source records. It produced mean post-shift target belief 0.4836 and mean false belief 0.1087, compared with 0.5882 and 0.1328 for naive diffusion. The paired difference versus naive diffusion was -0.1046 for target belief (95% CI -0.1052 to -0.1039) and -0.0241 for false belief (95% CI -0.0246 to -0.0236). It also recorded zero false-preference reach in this run.
+
+Freshness weighting therefore only modestly changed the provenance result and did not resolve the adaptation penalty. In this simulator, all regions continuously refresh their local messages, so message age alone does not distinguish independent evidence from socially contaminated estimates. This motivated a seventh arm, `provenance_independent`, which transmits only each source's locally observed evidence and never a belief already altered by social messages. The seven-strategy extension is undergoing validation; no results for that arm are claimed yet.
+
 ## BIOINTELLIGENCE-006 research design
 
 The next research programme is a multigenerational cultural-network experiment, grounded in evidence on parent-to-young migration learning, cetacean vocal and foraging traditions, multilevel societies, social-network/culture co-evolution and the distinct informational versus social functions of conformity. The full proposed model, hypotheses, factors, outcomes, controls and staged implementation plan are in [BIOINTELLIGENCE-006_RESEARCH_DESIGN.md](BIOINTELLIGENCE-006_RESEARCH_DESIGN.md). It is a design document only; implementation and empirical results do not yet exist.
