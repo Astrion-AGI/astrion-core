@@ -50,8 +50,16 @@ Communication uses simultaneous snapshots to prevent region-order effects. The s
 
 The region names and route graph are illustrative labels only. They are not calibrated maps, animal migration corridors, or claims about real ecological connectivity. The communication channel transmits abstract action-value vectors, not natural language.
 
+## Statistical reporting
+The global benchmark preserves raw per-seed, per-generation, per-region observations. It also produces:
+- aggregate pre-/post-shift summaries across seeds;
+- per-region summaries, so an aggregate improvement cannot hide regions that lose;
+- paired seed-level differences against the isolated condition, with 95% t-intervals.
+
+The paired intervals are exploratory and unadjusted for the many strategy × region × phase comparisons. They must not be treated as confirmatory significance tests. Seeds are reproducibility units for this simulator, not independent biological populations. Report effect sizes and variability, inspect every region, and replicate promising results with new environments, topologies, noise levels and independent task designs before making broader claims.
+
 ## Reproducible benchmark
-The GitHub Actions workflow runs unit tests and deterministic multi-seed benchmarks. It stores raw per-generation/per-region CSVs and summaries containing across-seed means, standard deviations, and seed counts. Results must be interpreted as task-specific evidence, not a general intelligence score. The workflow artifact is the source of benchmark data; no result should be claimed until the run has completed successfully.
+The GitHub Actions workflow runs unit tests and deterministic multi-seed benchmarks. It stores raw per-generation/per-region CSVs and summary artifacts. Results must be interpreted as task-specific evidence, not a general intelligence score. The workflow artifact is the source of benchmark data; no result should be claimed until the run has completed successfully.
 
 ## Run locally
 Requires Python 3.10+ and no third-party packages:
@@ -65,12 +73,14 @@ python -m unittest discover -s research/neuroforge/biointelligence -p 'test_*.py
 These models use discrete strategies, stationary reward probabilities within each phase, simplified social teaching, champion-based inheritance, abstract regions and a small number of actions. They do not model language, spatial navigation, real animal behaviour, biological inheritance, human history, or agent consciousness.
 
 Next steps:
-- inspect and reproduce all multi-seed benchmark artifacts;
-- test alternative teacher selection (champion, random peer, consensus);
-- compare inheritance of raw estimates with compressed rules or episodic memory;
+- replicate promising communication results with more seeds and held-out environment maps;
+- vary communication bandwidth, latency, message corruption and selective trust;
+- introduce source provenance and test resistance to adversarial misinformation;
+- compare local, global and hierarchical networks;
+- compare alternative teacher selection (champion, random peer, consensus);
+- compare inherited raw estimates with compressed rules or episodic memory;
 - test gradual, abrupt, and recurring environmental changes;
-- introduce communication bandwidth limits, adversarial misinformation, and provenance-aware trust;
-- test selective forgetting and memory decay;
+- introduce selective forgetting and memory decay;
 - validate assumptions against domain-specific biological literature.
 
 No claims of novelty or biological equivalence are made.
