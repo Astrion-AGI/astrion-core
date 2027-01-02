@@ -59,6 +59,15 @@ The global benchmark uses 30 deterministic seeds and preserves raw per-seed, per
 
 The paired intervals are exploratory and unadjusted for the many strategy × region × phase comparisons. They must not be treated as confirmatory significance tests. Seeds are reproducibility units for this simulator, not independent biological populations. Report effect sizes and variability, inspect every region, and replicate promising results with new environments, topologies, noise levels and independent task designs before making broader claims.
 
+## BIOINTELLIGENCE-004: environment-map robustness
+
+The global model now exposes three balanced abstract environment assignments:
+- `canonical`: the original fixed assignment;
+- `clustered`: the three environment types are grouped in sorted region-label order;
+- `shuffled`: a fixed-seed shuffle of the same balanced environment labels.
+
+The maps are deliberately synthetic. They test whether conclusions depend on one particular assignment of reward landscapes to nodes; they do not represent real geography or ecology. The workflow repeats all nine strategies across all three maps with 30 seeds per map and saves raw and summary CSV artifacts. This is a robustness check, not an independent biological replication.
+
 ## BIOINTELLIGENCE-003 first 30-seed results
 
 The 30-seed benchmark artifact for workflow run 30 records the following mean rewards (task-specific, not intelligence scores):
