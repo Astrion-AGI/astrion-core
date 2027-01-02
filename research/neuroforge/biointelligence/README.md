@@ -72,7 +72,7 @@ The maps are deliberately synthetic. They test whether conclusions depend on one
 
 ## BIOINTELLIGENCE-003 first 30-seed results
 
-The 30-seed benchmark artifact for workflow run 30 records the following mean rewards (task-specific, not intelligence scores):
+The initial nine-condition 30-seed benchmark artifact records the following mean rewards (task-specific, not intelligence scores):
 
 | Condition | Pre-shift | Post-shift |
 |---|---:|---:|
@@ -93,6 +93,19 @@ Planned paired contrasts across the same 30 seeds show:
 - Selective trust minus noisy communication after the shift: +0.0105 (95% CI 0.0018 to 0.0193).
 
 Interpretation is limited to this simulator and its fixed reward maps. Communication did not improve pre-shift aggregate reward over isolation, but it substantially improved post-shift adaptation. Global broadcast and random-peer exchange performed similarly after the shift; the broadcast topology outperformed adjacent-only exchange. The simple selective-trust heuristic reduced the penalty from noisy messages, but the gain was modest. These are exploratory comparisons: confidence intervals are not multiplicity-adjusted, and the simulation is not a biological model. Independent task designs, held-out environment maps and robustness tests are required before generalizing.
+
+### BIOINTELLIGENCE-003 adaptive-network follow-up
+
+The adaptive topology arms were added in a subsequent 30-seed run:
+- `global_adaptive_similarity`: 0.7023 pre-shift, 0.3604 post-shift.
+- `global_adaptive_diversity`: 0.6720 pre-shift, 0.6029 post-shift.
+
+Paired post-shift contrasts:
+- Adaptive similarity minus global broadcast: -0.2538 (95% CI -0.2582 to -0.2494).
+- Adaptive diversity minus global broadcast: -0.0113 (95% CI -0.0180 to -0.0045).
+- Adaptive similarity minus adaptive diversity: -0.2426 (95% CI -0.2499 to -0.2352).
+
+Across all three environment maps, adaptive similarity underperformed isolation after the shift by approximately 0.05, while adaptive diversity exceeded isolation by approximately 0.19. In this task, routing information toward similar estimated peers performed well before the change but failed to adapt afterwards; routing toward dissimilar peers retained much stronger post-shift performance. A possible explanation is consensus lock-in or over-specialization, but the current experiment does not isolate that mechanism. Treat this as a hypothesis for the next controlled study, not a general conclusion about homophily or social networks.
 
 ### BIOINTELLIGENCE-004 initial map-robustness observation
 
