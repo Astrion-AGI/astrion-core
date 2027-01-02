@@ -167,7 +167,7 @@ Pre-register outcomes: post-shift task reward, recovery generations, false-casca
 
 ## BIOINTELLIGENCE-005: information-cascade resilience
 
-`information_cascade.py` introduces a separate controlled network experiment. Twelve abstract regions begin with a shared pre-shift preference; the environment then changes, and one region transmits a deliberately misleading alternative signal for a bounded pulse. All conditions receive the same local evidence schedule, network, source, pulse and deterministic seed.
+`information_cascade.py` introduces a separate controlled network experiment. Twelve abstract regions begin with a shared pre-shift preference; the environment then changes, and three separated source regions transmit a coordinated, deliberately misleading alternative signal for a bounded pulse. All conditions receive the same local evidence schedule, network, three-source pulse and deterministic seed.
 
 Matched strategies:
 1. `local_only`: no social messages.
