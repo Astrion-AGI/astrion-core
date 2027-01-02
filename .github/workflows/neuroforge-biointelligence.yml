@@ -171,6 +171,40 @@ jobs:
                                    "ci95_high": f"{mean+margin:.6f}",
                                    "n_paired_seeds": len(values)})
           PY
+          condition_means = {}
+          for seed in range(30):
+              for strategy in strategies:
+                  for phase in ("pre_shift", "post_shift"):
+                      values = [seed_region[(seed, strategy, region, phase)] for region in regions]
+                      condition_means[(seed, strategy, phase)] = statistics.mean(values)
+
+          planned_contrasts = (
+              ("global_broadcast", "global_isolated"),
+              ("global_broadcast", "global_communication"),
+              ("global_broadcast", "global_random_peer"),
+              ("global_selective_trust", "global_noisy_communication"),
+          )
+          with Path("biointelligence_003_planned_contrasts.csv").open("w", newline="", encoding="utf-8") as f:
+              fields = ["condition_a", "condition_b", "phase", "mean_paired_difference",
+                        "sd_paired_difference", "ci95_low", "ci95_high", "n_paired_seeds"]
+              writer = csv.DictWriter(f, fieldnames=fields)
+              writer.writeheader()
+              for condition_a, condition_b in planned_contrasts:
+                  for phase in ("pre_shift", "post_shift"):
+                      differences = [
+                          condition_means[(seed, condition_a, phase)] -
+                          condition_means[(seed, condition_b, phase)]
+                          for seed in range(30)
+                      ]
+                      mean = statistics.mean(differences)
+                      margin = 2.045 * statistics.stdev(differences) / (len(differences) ** 0.5)
+                      writer.writerow({"condition_a": condition_a, "condition_b": condition_b,
+                                       "phase": phase, "mean_paired_difference": f"{mean:.6f}",
+                                       "sd_paired_difference": f"{statistics.stdev(differences):.6f}",
+                                       "ci95_low": f"{mean-margin:.6f}",
+                                       "ci95_high": f"{mean+margin:.6f}",
+                                       "n_paired_seeds": len(differences)})
+          PY
       - name: Upload reproducible raw data and summary
         uses: actions/upload-artifact@v4
         with:
@@ -183,4 +217,5 @@ jobs:
             biointelligence_003_global_communication_summary.csv
             biointelligence_003_region_summary.csv
             biointelligence_003_paired_effects.csv
+            biointelligence_003_planned_contrasts.csv
           if-no-files-found: error
