@@ -38,20 +38,20 @@ jobs:
           baseline_rows, migration_rows = [], []
           seed_means = defaultdict(list)
           for seed in range(30):
-              b = run_experiment(generations=60, population_size=36,
-                                 episodes_per_agent=40, seed=seed,
-                                 shift_generation=30)
-              m = run_migration_experiment(generations=60,
-                                           population_per_habitat=36,
-                                           episodes_per_agent=40, seed=seed,
-                                           shift_generation=30,
+              b = run_experiment(generations=30, population_size=24,
+                                 episodes_per_agent=20, seed=seed,
+                                 shift_generation=15)
+              m = run_migration_experiment(generations=30,
+                                           population_per_habitat=24,
+                                           episodes_per_agent=20, seed=seed,
+                                           shift_generation=15,
                                            migration_fraction=0.2)
               baseline_rows.extend(dict(seed=seed, **r) for r in b)
               migration_rows.extend(dict(seed=seed, **r) for r in m)
               for label, rows in (("baseline", b), ("migration", m)):
                   groups = defaultdict(list)
                   for row in rows:
-                      phase = "pre_shift" if int(row["generation"]) < 30 else "post_shift"
+                      phase = "pre_shift" if int(row["generation"]) < 15 else "post_shift"
                       groups[(row["strategy"], phase)].append(float(row["mean_reward"]))
                   for (strategy, phase), values in groups.items():
                       seed_means[(label, strategy, phase)].append(statistics.mean(values))
