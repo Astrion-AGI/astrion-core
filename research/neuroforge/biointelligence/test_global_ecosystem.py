@@ -18,7 +18,7 @@ class GlobalEcosystemTests(unittest.TestCase):
             "global_isolated", "global_migration_reset", "global_migration_memory",
             "global_communication", "global_broadcast", "global_random_peer",
             "global_bandwidth_limited", "global_adaptive_similarity", "global_adaptive_diversity",
-            "global_noisy_communication", "global_selective_trust",
+            "global_noisy_communication", "global_selective_trust", "global_entropy_guard",
         }
         self.assertEqual(len(rows), len(strategies) * len(GLOBAL_REGIONS) * 3)
         self.assertEqual({r["strategy"] for r in rows}, strategies)
