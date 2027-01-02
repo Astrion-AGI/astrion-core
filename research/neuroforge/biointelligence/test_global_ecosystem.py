@@ -1,6 +1,6 @@
 import unittest
 
-from global_ecosystem import GLOBAL_REGIONS, ROUTES, run_global_experiment
+from global_ecosystem import ENVIRONMENT_MAPS, ENVIRONMENTS, GLOBAL_REGIONS, ROUTES, run_global_experiment
 
 
 class GlobalEcosystemTests(unittest.TestCase):
@@ -34,6 +34,22 @@ class GlobalEcosystemTests(unittest.TestCase):
         second = run_global_experiment(generations=4, population_per_region=4,
                                        episodes_per_agent=3, seed=19)
         self.assertEqual(first, second)
+
+    def test_environment_maps_are_balanced_and_cover_all_regions(self):
+        for mapping in ENVIRONMENT_MAPS.values():
+            self.assertEqual(set(mapping), set(GLOBAL_REGIONS))
+            self.assertEqual(set(mapping.values()), set(ENVIRONMENTS))
+            self.assertEqual({name: list(mapping.values()).count(name) for name in ENVIRONMENTS},
+                             {"coastal": 4, "forest": 4, "grassland": 4})
+
+    def test_alternative_environment_map_is_recorded(self):
+        rows = run_global_experiment(generations=2, population_per_region=3,
+                                     episodes_per_agent=2, environment_map="clustered")
+        self.assertEqual({row["environment_map"] for row in rows}, {"clustered"})
+
+    def test_invalid_environment_map_rejected(self):
+        with self.assertRaises(ValueError):
+            run_global_experiment(environment_map="unknown")
 
     def test_invalid_configuration_rejected(self):
         with self.assertRaises(ValueError):
