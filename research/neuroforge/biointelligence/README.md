@@ -165,6 +165,21 @@ The entropy-guard negative result shows that simply reducing message weight when
 
 Pre-register outcomes: post-shift task reward, recovery generations, false-cascade reach, time-to-correction, retained independent hypotheses, and per-region harm. Keep social-cohesion outcomes separate from informational accuracy. Use matched seeds, multiple environment maps and source-quality conditions. This design tests whether preserving independent evidence and correction pathways is more useful than simply preserving behavioural diversity.
 
+## BIOINTELLIGENCE-005: information-cascade resilience
+
+`information_cascade.py` introduces a separate controlled network experiment. Twelve abstract regions begin with a shared pre-shift preference; the environment then changes, and one region transmits a deliberately misleading alternative signal for a bounded pulse. All conditions receive the same local evidence schedule, network, source, pulse and deterministic seed.
+
+Matched strategies:
+1. `local_only`: no social messages.
+2. `naive_diffusion`: blend the mean belief of immediate neighbours, allowing correlated copies of information to influence the average.
+3. `provenance_deduplicated`: retain source identity and the latest timestamped record per origin, so the same origin is not counted repeatedly merely because its message was relayed along multiple paths.
+4. `minority_reservoir`: provenance-deduplicated exchange with a small bounded reserve for the strongest non-majority hypothesis.
+5. `evidence_priority`: increase the weight of local evidence after the environmental shift.
+
+The benchmark records false-belief prevalence, mean false belief, target belief and cumulative reach of regions that ever prefer the misleading action. It uses 30 deterministic seeds and paired comparisons against naive diffusion. Raw per-region trajectories and aggregate/paired CSVs are uploaded as workflow artifacts. The experiment is intended to test cascade spread and correction, not to model real misinformation or animal communication.
+
+A region's recovery generation is recorded only if it previously preferred the misleading action and later stops preferring it. Regions that never adopt the false preference are not incorrectly counted as having recovered.
+
 ## Limitations and next experiments
 These models use discrete strategies, stationary reward probabilities within each phase, simplified social teaching, champion-based inheritance, abstract regions and a small number of actions. They do not model language, spatial navigation, real animal behaviour, biological inheritance, human history, or agent consciousness.
 
