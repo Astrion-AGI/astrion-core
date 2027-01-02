@@ -89,6 +89,7 @@ def run_global_experiment(
     rows: list[dict[str, Any]] = []
     for strategy in strategies:
         rng = random.Random(seed)
+        communication_rng = random.Random(seed + 1_000_003)
         populations = {
             region: [Agent.born(None) for _ in range(population_per_region)]
             for region in regions
@@ -130,8 +131,10 @@ def run_global_experiment(
                     elif strategy == "global_broadcast":
                         peers = [peer for peer in regions if peer != region]
                     else:
-                        peers = rng.sample([peer for peer in regions if peer != region],
-                                           k=min(3, len(regions) - 1))
+                        peers = communication_rng.sample(
+                            [peer for peer in regions if peer != region],
+                            k=min(3, len(regions) - 1),
+                        )
                     message = tuple(
                         sum(snapshots[peer][action] for peer in peers) / len(peers)
                         for action in range(3)
