@@ -1,0 +1,73 @@
+name: NEUROFORGE BIOINTELLIGENCE GLOBAL
+
+on:
+  push:
+    branches:
+      - research/biointelligence-global-002
+    paths:
+      - "research/neuroforge/biointelligence/**"
+      - ".github/workflows/neuroforge-biointelligence-global.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  global-ecosystem:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run complete BIOINTELLIGENCE test suite
+        run: python -m unittest discover -s research/neuroforge/biointelligence -p 'test_*.py' -v
+      - name: Run 10-seed global benchmark
+        run: |
+          python - <<'PY'
+          import csv
+          import statistics
+          import sys
+          from collections import defaultdict
+          from pathlib import Path
+          sys.path.insert(0, "research/neuroforge/biointelligence")
+          from global_ecosystem import run_global_experiment
+
+          rows = []
+          grouped = defaultdict(list)
+          for seed in range(10):
+              result = run_global_experiment(generations=30,
+                  population_per_region=12, episodes_per_agent=20,
+                  seed=seed, shift_generation=15, migration_fraction=0.2)
+              rows.extend(dict(seed=seed, **row) for row in result)
+              for strategy in sorted({r["strategy"] for r in result}):
+                  for phase in ("pre_shift", "post_shift"):
+                      values = [r["mean_reward"] for r in result
+                          if r["strategy"] == strategy
+                          and (r["generation"] < 15) == (phase == "pre_shift")]
+                      grouped[(strategy, phase)].append(statistics.mean(values))
+          with Path("biointelligence_global_raw.csv").open("w", newline="", encoding="utf-8") as f:
+              writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+              writer.writeheader()
+              writer.writerows(rows)
+          with Path("biointelligence_global_summary.csv").open("w", newline="", encoding="utf-8") as f:
+              fields = ["strategy", "phase", "mean_reward", "sd_across_seed_means", "n_seeds"]
+              writer = csv.DictWriter(f, fieldnames=fields)
+              writer.writeheader()
+              for (strategy, phase), values in sorted(grouped.items()):
+                  writer.writerow({"strategy": strategy, "phase": phase,
+                      "mean_reward": f"{statistics.mean(values):.6f}",
+                      "sd_across_seed_means": f"{statistics.stdev(values):.6f}",
+                      "n_seeds": len(values)})
+                  print(strategy, phase, "mean", round(statistics.mean(values), 5),
+                        "sd", round(statistics.stdev(values), 5))
+          PY
+      - name: Upload global benchmark data
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuroforge-biointelligence-global-10-seed
+          path: |
+            biointelligence_global_raw.csv
+            biointelligence_global_summary.csv
+          if-no-files-found: error
