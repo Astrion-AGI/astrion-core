@@ -35,7 +35,7 @@ class InformationCascadeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             run_cascade_experiment(generations=1)
         with self.assertRaises(ValueError):
-            run_cascade_experiment(source_region="unknown")
+            run_cascade_experiment(source_regions=("unknown",))
         with self.assertRaises(ValueError):
             run_cascade_experiment(social_rate=1.5)
 
