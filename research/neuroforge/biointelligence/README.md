@@ -59,3 +59,7 @@ Next steps:
 - validate assumptions against domain-specific biological literature.
 
 No claims of novelty or biological equivalence are made.
+
+
+## BIOINTELLIGENCE-003: inter-region communication
+`global_ecosystem.py` now includes a fourth matched condition, `global_communication`. Each region broadcasts a simultaneous snapshot of its mean action-value estimates to adjacent regions; agents blend 25% neighbour information with 75% of their local estimates. This condition does not migrate agents, helping distinguish information exchange from physical movement. The comparison is exploratory: communication can spread useful discoveries or transmit misleading estimates across different environments. Evaluate it against all three existing global conditions across paired seeds and report pre-/post-shift results separately.
