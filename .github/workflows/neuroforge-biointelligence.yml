@@ -170,7 +170,6 @@ jobs:
                                    "ci95_low": f"{mean-margin:.6f}",
                                    "ci95_high": f"{mean+margin:.6f}",
                                    "n_paired_seeds": len(values)})
-          PY
           condition_means = {}
           for seed in range(30):
               for strategy in strategies:
