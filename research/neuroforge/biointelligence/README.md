@@ -36,7 +36,7 @@ These are task-specific measures, not general intelligence scores. Repeat with m
 This separates the effect of movement from the effect of carrying knowledge between environments. It is still an abstract mechanism test, not a biological migration model. Migrants move cyclically between habitats; no geography, routes, communication language, or real animal data are represented.
 
 ## BIOINTELLIGENCE-003: global communication and trust
-`global_ecosystem.py` compares eleven conditions across 12 abstract regions:
+`global_ecosystem.py` compares twelve conditions across 12 abstract regions:
 1. `global_isolated`: no migration or information exchange.
 2. `global_migration_reset`: agents migrate to adjacent regions with learned values reset.
 3. `global_migration_memory`: agents migrate while retaining learned values.
@@ -48,6 +48,7 @@ This separates the effect of movement from the effect of carrying knowledge betw
 9. `global_adaptive_diversity`: each region exchanges with its three most different peers, based on current action-value estimates.
 10. `global_noisy_communication`: adjacent-region messages receive Gaussian noise (standard deviation 0.15).
 11. `global_selective_trust`: adjacent-region messages are weighted less when they disagree with local estimates.
+12. `global_entropy_guard`: adjacent-region communication is attenuated when the receiving region's preferred-action entropy falls below 0.35 (scaled linearly to zero). This is a heuristic intervention intended to test whether reducing information flow during local consensus protects adaptation; it is not a validated biological mechanism.
 
 Communication uses simultaneous snapshots to prevent region-order effects. The standard blend is 75% local estimate and 25% received estimate; selective trust scales the received share by inverse disagreement. This is a deliberately simple trust heuristic, not a validated model of social trust. Noisy and selective-trust conditions test robustness when information is unreliable.
 
@@ -70,7 +71,7 @@ The global model now exposes three balanced abstract environment assignments:
 - `clustered`: the three environment types are grouped in sorted region-label order;
 - `shuffled`: a fixed-seed shuffle of the same balanced environment labels.
 
-The maps are deliberately synthetic. They test whether conclusions depend on one particular assignment of reward landscapes to nodes; they do not represent real geography or ecology. The workflow repeats all eleven strategies across all three maps with 30 seeds per map and saves raw and summary CSV artifacts. This is a robustness check, not an independent biological replication.
+The maps are deliberately synthetic. They test whether conclusions depend on one particular assignment of reward landscapes to nodes; they do not represent real geography or ecology. The workflow repeats all twelve strategies across all three maps with 30 seeds per map and saves raw and summary CSV artifacts. This is a robustness check, not an independent biological replication.
 
 ## BIOINTELLIGENCE-003 first 30-seed results
 
@@ -108,6 +109,12 @@ Paired post-shift contrasts:
 - Adaptive similarity minus adaptive diversity: -0.2426 (95% CI -0.2499 to -0.2352).
 
 Across all three environment maps, adaptive similarity underperformed isolation after the shift by approximately 0.05, while adaptive diversity exceeded isolation by approximately 0.19. In this task, routing information toward similar estimated peers performed well before the change but failed to adapt afterwards; routing toward dissimilar peers retained much stronger post-shift performance. A possible explanation is consensus lock-in or over-specialization, but the current experiment does not isolate that mechanism. Treat this as a hypothesis for the next controlled study, not a general conclusion about homophily or social networks.
+
+### BIOINTELLIGENCE-003 entropy-guard intervention
+
+A follow-up condition attenuates adjacent-region communication when local preferred-action entropy is low (threshold 0.35). In the 30-seed benchmark, it achieved mean reward 0.5045 after the environmental shift, compared with 0.4104 for isolation, 0.6142 for global broadcast, and 0.3604 for adaptive-similarity routing. Its post-shift entropy was 0.3124. Across the three synthetic environment maps, post-shift reward was 0.5045 (canonical), 0.4657 (clustered), and 0.4773 (shuffled).
+
+This intervention did not preserve the broadcast-level performance and should not be treated as a successful solution to consensus lock-in. It is a useful negative result: reducing information flow as a function of local entropy alone is insufficient in this task. The next study should separate local population diversity from diversity of information sources and test mechanisms that preserve minority hypotheses without simply suppressing communication.
 
 ### BIOINTELLIGENCE-004 initial map-robustness observation
 
