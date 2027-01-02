@@ -153,7 +153,8 @@ def run_cascade_experiment(
             for region in REGIONS:
                 false_preferred = max(range(3), key=lambda i: beliefs[region][i]) == 2
                 ever_false[region] = ever_false[region] or false_preferred
-                if generation >= shift_generation and not false_preferred and recovery_generation[region] is None:
+                if (generation >= shift_generation and ever_false[region]
+                        and not false_preferred and recovery_generation[region] is None):
                     recovery_generation[region] = generation
 
                 rows.append({
