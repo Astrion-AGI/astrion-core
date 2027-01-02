@@ -35,18 +35,20 @@ These are task-specific measures, not general intelligence scores. Repeat with m
 
 This separates the effect of movement from the effect of carrying knowledge between environments. It is still an abstract mechanism test, not a biological migration model. Migrants move cyclically between habitats; no geography, routes, communication language, or real animal data are represented.
 
-## BIOINTELLIGENCE-003: global communication topology
-`global_ecosystem.py` compares six conditions across 12 abstract regions:
+## BIOINTELLIGENCE-003: global communication and trust
+`global_ecosystem.py` compares eight conditions across 12 abstract regions:
 1. `global_isolated`: no migration or information exchange.
 2. `global_migration_reset`: agents migrate to adjacent regions with learned values reset.
 3. `global_migration_memory`: agents migrate while retaining learned values.
-4. `global_communication`: each region exchanges estimates with adjacent regions.
-5. `global_broadcast`: each region receives estimates from every other region.
-6. `global_random_peer`: each region receives estimates from three randomly selected peers.
+4. `global_communication`: exchange with adjacent regions.
+5. `global_broadcast`: exchange with all other regions.
+6. `global_random_peer`: exchange with three randomly selected peers.
+7. `global_noisy_communication`: adjacent-region messages receive Gaussian noise (standard deviation 0.15).
+8. `global_selective_trust`: adjacent-region messages are weighted less when they disagree with local estimates.
 
-All communication conditions use simultaneous snapshots and the same 75% local / 25% received-estimate blend. This isolates communication topology more clearly than comparing communication against migration alone. Communication is still an abstract value-vector channel, not natural language or a model of animal communication. The three communication topologies should be compared for local reward, post-shift adaptation, and cross-region transfer.
+Communication uses simultaneous snapshots to prevent region-order effects. The standard blend is 75% local estimate and 25% received estimate; selective trust scales the received share by inverse disagreement. This is a deliberately simple trust heuristic, not a validated model of social trust. Noisy and selective-trust conditions test robustness when information is unreliable.
 
-The region names and route graph are illustrative labels only. They are not calibrated maps, animal migration corridors, or claims about real ecological connectivity.
+The region names and route graph are illustrative labels only. They are not calibrated maps, animal migration corridors, or claims about real ecological connectivity. The communication channel transmits abstract action-value vectors, not natural language.
 
 ## Reproducible benchmark
 The GitHub Actions workflow runs unit tests and deterministic multi-seed benchmarks. It stores raw per-generation/per-region CSVs and summaries containing across-seed means, standard deviations, and seed counts. Results must be interpreted as task-specific evidence, not a general intelligence score. The workflow artifact is the source of benchmark data; no result should be claimed until the run has completed successfully.
@@ -67,8 +69,8 @@ Next steps:
 - test alternative teacher selection (champion, random peer, consensus);
 - compare inheritance of raw estimates with compressed rules or episodic memory;
 - test gradual, abrupt, and recurring environmental changes;
-- add communication bandwidth limits, noisy messages, and selective trust;
-- introduce memory decay and selective forgetting;
+- introduce communication bandwidth limits, adversarial misinformation, and provenance-aware trust;
+- test selective forgetting and memory decay;
 - validate assumptions against domain-specific biological literature.
 
 No claims of novelty or biological equivalence are made.
