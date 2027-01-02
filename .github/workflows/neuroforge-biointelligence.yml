@@ -204,6 +204,52 @@ jobs:
                                        "ci95_high": f"{mean+margin:.6f}",
                                        "n_paired_seeds": len(differences)})
           PY
+      - name: Run 30-seed environment-map robustness benchmark
+        run: |
+          python - <<'PY'
+          import csv
+          import statistics
+          import sys
+          from collections import defaultdict
+          from pathlib import Path
+          sys.path.insert(0, "research/neuroforge/biointelligence")
+          from global_ecosystem import ENVIRONMENT_MAPS, run_global_experiment
+
+          raw = []
+          seed_means = defaultdict(list)
+          for map_name in ENVIRONMENT_MAPS:
+              for seed in range(30):
+                  rows = run_global_experiment(generations=20,
+                                               population_per_region=12,
+                                               episodes_per_agent=12,
+                                               seed=seed,
+                                               shift_generation=10,
+                                               migration_fraction=0.2,
+                                               environment_map=map_name)
+                  raw.extend(dict(seed=seed, **row) for row in rows)
+                  grouped = defaultdict(list)
+                  for row in rows:
+                      phase = "pre_shift" if int(row["generation"]) < 10 else "post_shift"
+                      grouped[(row["strategy"], phase)].append(float(row["mean_reward"]))
+                  for key, values in grouped.items():
+                      seed_means[(map_name, key[0], key[1])].append(statistics.mean(values))
+
+          with Path("biointelligence_004_environment_maps_raw.csv").open("w", newline="", encoding="utf-8") as f:
+              writer = csv.DictWriter(f, fieldnames=list(raw[0]))
+              writer.writeheader()
+              writer.writerows(raw)
+          with Path("biointelligence_004_environment_maps_summary.csv").open("w", newline="", encoding="utf-8") as f:
+              fields = ["environment_map", "strategy", "phase", "mean_reward_across_seeds",
+                        "sd_across_seed_means", "n_seeds"]
+              writer = csv.DictWriter(f, fieldnames=fields)
+              writer.writeheader()
+              for (map_name, strategy, phase), values in sorted(seed_means.items()):
+                  writer.writerow({"environment_map": map_name, "strategy": strategy,
+                                   "phase": phase,
+                                   "mean_reward_across_seeds": f"{statistics.mean(values):.6f}",
+                                   "sd_across_seed_means": f"{statistics.stdev(values):.6f}",
+                                   "n_seeds": len(values)})
+          PY
       - name: Upload reproducible raw data and summary
         uses: actions/upload-artifact@v4
         with:
@@ -217,4 +263,6 @@ jobs:
             biointelligence_003_region_summary.csv
             biointelligence_003_paired_effects.csv
             biointelligence_003_planned_contrasts.csv
+            biointelligence_004_environment_maps_raw.csv
+            biointelligence_004_environment_maps_summary.csv
           if-no-files-found: error
