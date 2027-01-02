@@ -143,6 +143,28 @@ python research/neuroforge/biointelligence/generational_ecosystem.py
 python -m unittest discover -s research/neuroforge/biointelligence -p 'test_*.py' -v
 ```
 
+## Biological literature grounding
+
+The simulator's mechanisms are deliberately abstract. The following reviews help define what future models should represent and what must not be conflated:
+
+- Ioannou & Laskowski (2023), [A multi-scale review of the dynamics of collective behaviour](https://doi.org/10.1098/rstb.2022.0059), emphasizes the need to connect rapid local interactions with development, learning and evolutionary timescales. This supports measuring both short-term coordination and long-lived population change rather than treating a one-generation snapshot as collective intelligence.
+- McCormick et al. (2024), [Information cascades spread adaptive and maladaptive behaviours in group-living animals](https://doi.org/10.1016/j.anbehav.2023.12.007), distinguishes beneficial, neutral and harmful cascades. This motivates explicit misinformation/cascade tests and measuring both adaptation and propagation cost.
+- Harrison et al. (2024), [The forgotten adaptive social benefits of social learning in animals](https://doi.org/10.1111/brv.13086), argues that behavioural matching can also provide affiliation and integration benefits, not only improve environmental information. Future agents should therefore distinguish informational value from social-cohesion value instead of optimizing a single reward channel.
+- Webster (2023), [Social learning in non-grouping animals](https://doi.org/10.1111/brv.12954), documents social learning and social-information use across diverse taxa and contexts, and stresses the distinction between learning and merely following a social cue. Future experiments should record whether information changes persistent internal models or only immediate behaviour.
+
+These reviews are design guidance, not direct validation of this simulator. They support separating at least four outcomes in future experiments: individual task performance, collective decision quality, persistence/transmission of learned information, and social cohesion/integration.
+
+### Next controlled experiment: information diversity and cascade resilience
+
+The entropy-guard negative result shows that simply reducing message weight when local action diversity is low does not preserve post-shift performance. A better next experiment should manipulate the information carried by agents rather than treating population action entropy as a proxy for knowledge diversity. Candidate matched arms:
+1. **Unfiltered consensus:** current mean-vector exchange baseline.
+2. **Provenance-preserving exchange:** retain source identity and independent evidence counts rather than collapsing all peers into one mean.
+3. **Minority-hypothesis reservoir:** preserve a bounded set of well-supported alternative action hypotheses even when they are not the current majority.
+4. **Evidence-weighted correction:** allow local evidence after an environmental shift to override inherited/social evidence at a controlled rate.
+5. **Cascade perturbation:** inject a deliberately misleading but internally consistent source into a subset of regions and measure spread, persistence and recovery.
+
+Pre-register outcomes: post-shift task reward, recovery generations, false-cascade reach, time-to-correction, retained independent hypotheses, and per-region harm. Keep social-cohesion outcomes separate from informational accuracy. Use matched seeds, multiple environment maps and source-quality conditions. This design tests whether preserving independent evidence and correction pathways is more useful than simply preserving behavioural diversity.
+
 ## Limitations and next experiments
 These models use discrete strategies, stationary reward probabilities within each phase, simplified social teaching, champion-based inheritance, abstract regions and a small number of actions. They do not model language, spatial navigation, real animal behaviour, biological inheritance, human history, or agent consciousness.
 
