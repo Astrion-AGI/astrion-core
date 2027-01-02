@@ -234,20 +234,32 @@ def run_multigenerational_experiment(
     rows: list[dict[str, Any]] = []
 
     for generation in range(generations):
-        # Snapshot the pre-learning population so no agent can use future updates
-        # from another agent in the same generation.
-        slots_by_agent = {
-            agent.agent_id: _teacher_slots(
-                agent, population, generation, group_count, network, transmission, rng
-            )
-            for agent in population.values() if agent.age_class == "juvenile"
-        }
-
+        # Phase 1: individual observations and innovations.
         for agent in sorted(population.values(), key=lambda item: item.agent_id):
             for domain in DOMAINS:
                 if rng.random() < innovation_rate:
                     _observe(agent, domain, generation, shift_generation,
                              local_accuracy, rng, confidence=0.68)
+
+        # Phase 2: freeze the post-innovation state. Social messages can use
+        # current-generation discoveries, but cannot relay another agent's
+        # social update from earlier in this same generation.
+        teacher_snapshot = {
+            agent_id: Agent(
+                agent.agent_id, agent.group, agent.age_class, agent.age,
+                agent.parent_id,
+                {domain: Knowledge(record.action, record.confidence, record.origin_id,
+                                   record.source_id, record.learned_generation, record.channel)
+                 for domain, record in agent.knowledge.items()},
+            )
+            for agent_id, agent in population.items()
+        }
+        slots_by_agent = {
+            agent.agent_id: _teacher_slots(
+                agent, teacher_snapshot, generation, group_count, network, transmission, rng
+            )
+            for agent in population.values() if agent.age_class == "juvenile"
+        }
 
         for agent_id, slots in slots_by_agent.items():
             agent = population[agent_id]
