@@ -19,6 +19,7 @@ STRATEGIES = (
     "local_only",
     "naive_diffusion",
     "provenance_deduplicated",
+    "provenance_independent",
     "provenance_freshness_weighted",
     "minority_reservoir",
     "evidence_priority",
@@ -66,6 +67,8 @@ def run_cascade_experiment(
     for strategy in STRATEGIES:
         rng = random.Random(seed)
         beliefs = {region: [0.92, 0.04, 0.04] for region in REGIONS}
+        # This channel tracks only direct local observations, never social updates.
+        local_beliefs = {region: [0.92, 0.04, 0.04] for region in REGIONS}
         # Provenance maps retain one current record per original region.
         provenance = {
             region: {region: (-1, beliefs[region][:])} for region in REGIONS
@@ -77,6 +80,8 @@ def run_cascade_experiment(
             target = 0 if generation < shift_generation else 1
             updated = {}
             belief_snapshot = {region: beliefs[region][:] for region in REGIONS}
+            local_belief_snapshot = {region: local_beliefs[region][:] for region in REGIONS}
+            updated_local_beliefs = {}
             provenance_snapshot = {
                 region: {origin: (stamp, message[:]) for origin, (stamp, message) in records.items()}
                 for region, records in provenance.items()
@@ -95,13 +100,20 @@ def run_cascade_experiment(
                     (1 - local_rate) * belief_snapshot[region][i] + local_rate * sampled[i]
                     for i in range(3)
                 ])
+                independent_local = _normalise([
+                    (1 - local_rate) * local_belief_snapshot[region][i] + local_rate * sampled[i]
+                    for i in range(3)
+                ])
+                updated_local_beliefs[region] = independent_local
 
                 if strategy == "local_only":
-                    updated[region] = base
+                    updated[region] = independent_local
                     continue
 
                 if generation >= pulse_start and generation < pulse_start + pulse_duration and region in source_regions:
                     outgoing = [0.02, 0.03, 0.95]
+                elif strategy == "provenance_independent":
+                    outgoing = independent_local[:]
                 else:
                     outgoing = belief_snapshot[region][:]
 
@@ -109,7 +121,7 @@ def run_cascade_experiment(
                 # records by source identity so replicated copies are not double-counted.
                 local_records = dict(provenance_snapshot[region])
                 local_records[region] = (generation, outgoing[:])
-                if strategy in ("provenance_deduplicated", "provenance_freshness_weighted", "minority_reservoir"):
+                if strategy in ("provenance_deduplicated", "provenance_independent", "provenance_freshness_weighted", "minority_reservoir"):
                     merged = dict(local_records)
                     for peer in neighbours[region]:
                         for origin, record in provenance_snapshot[peer].items():
@@ -157,6 +169,7 @@ def run_cascade_experiment(
                 ])
 
             beliefs = updated
+            local_beliefs = updated_local_beliefs
             provenance = updated_provenance
             for region in REGIONS:
                 false_preferred = max(range(3), key=lambda i: beliefs[region][i]) == 2
