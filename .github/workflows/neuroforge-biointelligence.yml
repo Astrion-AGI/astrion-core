@@ -217,6 +217,7 @@ jobs:
 
           raw = []
           seed_means = defaultdict(list)
+          seed_condition = {}
           for map_name in ENVIRONMENT_MAPS:
               for seed in range(30):
                   rows = run_global_experiment(generations=20,
@@ -232,7 +233,9 @@ jobs:
                       phase = "pre_shift" if int(row["generation"]) < 10 else "post_shift"
                       grouped[(row["strategy"], phase)].append(float(row["mean_reward"]))
                   for key, values in grouped.items():
-                      seed_means[(map_name, key[0], key[1])].append(statistics.mean(values))
+                      mean_value = statistics.mean(values)
+                      seed_means[(map_name, key[0], key[1])].append(mean_value)
+                      seed_condition[(map_name, seed, key[0], key[1])] = mean_value
 
           with Path("biointelligence_004_environment_maps_raw.csv").open("w", newline="", encoding="utf-8") as f:
               writer = csv.DictWriter(f, fieldnames=list(raw[0]))
@@ -249,6 +252,31 @@ jobs:
                                    "mean_reward_across_seeds": f"{statistics.mean(values):.6f}",
                                    "sd_across_seed_means": f"{statistics.stdev(values):.6f}",
                                    "n_seeds": len(values)})
+
+          with Path("biointelligence_004_environment_maps_paired.csv").open("w", newline="", encoding="utf-8") as f:
+              fields = ["environment_map", "strategy", "phase", "mean_difference_vs_isolated",
+                        "sd_paired_difference", "ci95_low", "ci95_high", "n_paired_seeds"]
+              writer = csv.DictWriter(f, fieldnames=fields)
+              writer.writeheader()
+              for map_name in ENVIRONMENT_MAPS:
+                  strategies = sorted({key[2] for key in seed_condition if key[0] == map_name})
+                  for strategy in strategies:
+                      if strategy == "global_isolated":
+                          continue
+                      for phase in ("pre_shift", "post_shift"):
+                          differences = [
+                              seed_condition[(map_name, seed, strategy, phase)] -
+                              seed_condition[(map_name, seed, "global_isolated", phase)]
+                              for seed in range(30)
+                          ]
+                          mean = statistics.mean(differences)
+                          margin = 2.045 * statistics.stdev(differences) / (len(differences) ** 0.5)
+                          writer.writerow({"environment_map": map_name, "strategy": strategy,
+                                           "phase": phase, "mean_difference_vs_isolated": f"{mean:.6f}",
+                                           "sd_paired_difference": f"{statistics.stdev(differences):.6f}",
+                                           "ci95_low": f"{mean-margin:.6f}",
+                                           "ci95_high": f"{mean+margin:.6f}",
+                                           "n_paired_seeds": len(differences)})
           PY
       - name: Upload reproducible raw data and summary
         uses: actions/upload-artifact@v4
@@ -265,4 +293,5 @@ jobs:
             biointelligence_003_planned_contrasts.csv
             biointelligence_004_environment_maps_raw.csv
             biointelligence_004_environment_maps_summary.csv
+            biointelligence_004_environment_maps_paired.csv
           if-no-files-found: error
