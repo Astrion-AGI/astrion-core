@@ -1,8 +1,7 @@
-"""BIOINTELLIGENCE-002: global multi-region migration experiment.
+"""BIOINTELLIGENCE-002/003: global multi-region learning experiments.
 
-The named regions are abstract simulation nodes, not calibrated geographic or
-ecological datasets. Routes are a small illustrative network; no real animal
-migration paths or human populations are modelled.
+Named regions and routes are abstract simulation nodes, not calibrated
+geographic or ecological datasets.
 """
 from __future__ import annotations
 
@@ -11,7 +10,6 @@ from typing import Any
 
 from generational_ecosystem import Agent
 
-# Abstract reward profiles: each region belongs to one of three environments.
 ENVIRONMENTS = {
     "coastal": (0.78, 0.42, 0.25),
     "forest": (0.30, 0.76, 0.40),
@@ -31,8 +29,6 @@ GLOBAL_REGIONS = {
     "Asia_Central": "grassland",
     "Oceania": "coastal",
 }
-# Undirected, illustrative inter-region routes. The graph is deliberately
-# abstract: edges are not claims about feasible real-world travel corridors.
 ROUTES = (
     ("North_America_West", "North_America_East"),
     ("North_America_East", "South_America_North"),
@@ -55,7 +51,6 @@ def _rewards(region: str, generation: int, shift_generation: int) -> tuple[float
     base = ENVIRONMENTS[GLOBAL_REGIONS[region]]
     if generation < shift_generation:
         return base
-    # A recurring environmental change tests adaptation rather than one fixed event.
     cycle = 1 + ((generation - shift_generation) // max(1, shift_generation))
     shift = cycle % len(base)
     return tuple(base[(i - shift) % len(base)] for i in range(len(base)))
@@ -70,7 +65,7 @@ def run_global_experiment(
     migration_fraction: float = 0.2,
     epsilon: float = 0.15,
 ) -> list[dict[str, Any]]:
-    """Compare global isolation, migration with reset, and memory-carrying migration."""
+    """Compare isolation, migration, and three communication topologies."""
     if generations < 1 or population_per_region < 2 or episodes_per_agent < 1:
         raise ValueError("generations>=1, population_per_region>=2 and episodes_per_agent>=1 required")
     if not 0 <= migration_fraction <= 1 or not 0 <= epsilon <= 1:
@@ -83,8 +78,15 @@ def run_global_experiment(
     if any(not neighbours for neighbours in adjacency.values()):
         raise ValueError("every region must have at least one route")
 
+    strategies = (
+        "global_isolated",
+        "global_migration_reset",
+        "global_migration_memory",
+        "global_communication",
+        "global_broadcast",
+        "global_random_peer",
+    )
     rows: list[dict[str, Any]] = []
-    strategies = ("global_isolated", "global_migration_reset", "global_migration_memory", "global_communication")
     for strategy in strategies:
         rng = random.Random(seed)
         populations = {
@@ -111,9 +113,10 @@ def run_global_experiment(
                     "episodes": len(populations[region]) * episodes_per_agent,
                     "environment_shifted": generation >= shift_generation,
                 })
-            if strategy == "global_communication":
-                # Simultaneous neighbour snapshots avoid region-order effects.
-                # Each region blends 25% neighbour estimates with 75% local values.
+
+            if strategy in ("global_communication", "global_broadcast", "global_random_peer"):
+                # Snapshot first, then update: no region can read another region's
+                # already-updated values during the same communication round.
                 snapshots = {
                     region: tuple(
                         sum(agent.values[action] for agent in populations[region]) /
@@ -122,16 +125,23 @@ def run_global_experiment(
                     for region in regions
                 }
                 for region in regions:
-                    neighbours = adjacency[region]
+                    if strategy == "global_communication":
+                        peers = adjacency[region]
+                    elif strategy == "global_broadcast":
+                        peers = [peer for peer in regions if peer != region]
+                    else:
+                        peers = rng.sample([peer for peer in regions if peer != region],
+                                           k=min(3, len(regions) - 1))
                     message = tuple(
-                        sum(snapshots[neighbour][action] for neighbour in neighbours) /
-                        len(neighbours) for action in range(3)
+                        sum(snapshots[peer][action] for peer in peers) / len(peers)
+                        for action in range(3)
                     )
                     for agent in populations[region]:
                         agent.values = [
                             0.75 * agent.values[action] + 0.25 * message[action]
                             for action in range(3)
                         ]
+
             if strategy in ("global_migration_reset", "global_migration_memory") and migration_fraction:
                 count = min(population_per_region - 1,
                             max(1, round(population_per_region * migration_fraction)))
@@ -147,8 +157,6 @@ def run_global_experiment(
                             migrant.total_reward = 0.0
                             migrant.episodes = 0
                         populations[destination].append(migrant)
-                # Keep populations comparable by trimming only if stochastic routing
-                # caused imbalance; use a deterministic random sample per region.
                 for region in regions:
                     if len(populations[region]) > population_per_region:
                         populations[region] = rng.sample(populations[region], population_per_region)
