@@ -15,7 +15,7 @@ permissions:
 jobs:
   reproducibility-and-benchmark:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -23,44 +23,67 @@ jobs:
           python-version: "3.11"
       - name: Run unit tests
         run: python -m unittest discover -s research/neuroforge/biointelligence -p 'test_*.py' -v
-      - name: Run 30-seed benchmark
+      - name: Run 30-seed baseline and migration benchmarks
         run: |
           python - <<'PY'
           import csv
           import statistics
-          from pathlib import Path
           import sys
+          from collections import defaultdict
+          from pathlib import Path
           sys.path.insert(0, "research/neuroforge/biointelligence")
           from generational_ecosystem import run_experiment
+          from migration_experiment import run_migration_experiment
 
-          rows = []
+          baseline_rows, migration_rows = [], []
+          seed_means = defaultdict(list)
           for seed in range(30):
-              rows.extend(run_experiment(
-                  generations=60,
-                  population_size=36,
-                  episodes_per_agent=40,
-                  seed=seed,
-                  shift_generation=30,
-              ))
-          output = Path("biointelligence_30_seed_results.csv")
-          with output.open("w", newline="", encoding="utf-8") as f:
-              writer = csv.DictWriter(f, fieldnames=list(rows[0]))
-              writer.writeheader()
-              writer.writerows(rows)
+              b = run_experiment(generations=60, population_size=36,
+                                 episodes_per_agent=40, seed=seed,
+                                 shift_generation=30)
+              m = run_migration_experiment(generations=60,
+                                           population_per_habitat=36,
+                                           episodes_per_agent=40, seed=seed,
+                                           shift_generation=30,
+                                           migration_fraction=0.2)
+              baseline_rows.extend(dict(seed=seed, **r) for r in b)
+              migration_rows.extend(dict(seed=seed, **r) for r in m)
+              for label, rows in (("baseline", b), ("migration", m)):
+                  groups = defaultdict(list)
+                  for row in rows:
+                      phase = "pre_shift" if int(row["generation"]) < 30 else "post_shift"
+                      groups[(row["strategy"], phase)].append(float(row["mean_reward"]))
+                  for (strategy, phase), values in groups.items():
+                      seed_means[(label, strategy, phase)].append(statistics.mean(values))
 
-          print("strategy,phase,mean_reward,sd_across_seed_generation_habitat_cells")
-          for strategy in sorted({r["strategy"] for r in rows}):
-              for phase, predicate in (
-                  ("pre_shift", lambda r: int(r["generation"]) < 30),
-                  ("post_shift", lambda r: int(r["generation"]) >= 30),
-              ):
-                  values = [float(r["mean_reward"]) for r in rows
-                            if r["strategy"] == strategy and predicate(r)]
-                  print(f"{strategy},{phase},{statistics.mean(values):.5f},{statistics.stdev(values):.5f}")
+          for filename, rows in (
+              ("biointelligence_001_baseline_raw.csv", baseline_rows),
+              ("biointelligence_002_migration_raw.csv", migration_rows),
+          ):
+              with Path(filename).open("w", newline="", encoding="utf-8") as f:
+                  writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+                  writer.writeheader()
+                  writer.writerows(rows)
+
+          with Path("biointelligence_seed_summary.csv").open("w", newline="", encoding="utf-8") as f:
+              fields = ["experiment", "strategy", "phase", "mean_reward_across_seeds", "sd_across_seed_means", "n_seeds"]
+              writer = csv.DictWriter(f, fieldnames=fields)
+              writer.writeheader()
+              for (experiment, strategy, phase), values in sorted(seed_means.items()):
+                  writer.writerow({
+                      "experiment": experiment, "strategy": strategy, "phase": phase,
+                      "mean_reward_across_seeds": f"{statistics.mean(values):.6f}",
+                      "sd_across_seed_means": f"{statistics.stdev(values):.6f}",
+                      "n_seeds": len(values),
+                  })
+                  print(f"{experiment:9} {strategy:20} {phase:9} mean={statistics.mean(values):.5f} sd={statistics.stdev(values):.5f} n={len(values)}")
           PY
-      - name: Upload raw benchmark results
+      - name: Upload reproducible raw data and summary
         uses: actions/upload-artifact@v4
         with:
-          name: biointelligence-001-30-seed-results
-          path: biointelligence_30_seed_results.csv
+          name: neuroforge-biointelligence-30-seed-benchmarks
+          path: |
+            biointelligence_001_baseline_raw.csv
+            biointelligence_002_migration_raw.csv
+            biointelligence_seed_summary.csv
           if-no-files-found: error
