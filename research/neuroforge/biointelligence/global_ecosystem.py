@@ -84,7 +84,7 @@ def run_global_experiment(
         raise ValueError("every region must have at least one route")
 
     rows: list[dict[str, Any]] = []
-    strategies = ("global_isolated", "global_migration_reset", "global_migration_memory")
+    strategies = ("global_isolated", "global_migration_reset", "global_migration_memory", "global_communication")
     for strategy in strategies:
         rng = random.Random(seed)
         populations = {
@@ -111,7 +111,28 @@ def run_global_experiment(
                     "episodes": len(populations[region]) * episodes_per_agent,
                     "environment_shifted": generation >= shift_generation,
                 })
-            if strategy != "global_isolated" and migration_fraction:
+            if strategy == "global_communication":
+                # Simultaneous neighbour snapshots avoid region-order effects.
+                # Each region blends 25% neighbour estimates with 75% local values.
+                snapshots = {
+                    region: tuple(
+                        sum(agent.values[action] for agent in populations[region]) /
+                        len(populations[region]) for action in range(3)
+                    )
+                    for region in regions
+                }
+                for region in regions:
+                    neighbours = adjacency[region]
+                    message = tuple(
+                        sum(snapshots[neighbour][action] for neighbour in neighbours) /
+                        len(neighbours) for action in range(3)
+                    )
+                    for agent in populations[region]:
+                        agent.values = [
+                            0.75 * agent.values[action] + 0.25 * message[action]
+                            for action in range(3)
+                        ]
+            if strategy in ("global_migration_reset", "global_migration_memory") and migration_fraction:
                 count = min(population_per_region - 1,
                             max(1, round(population_per_region * migration_fraction)))
                 outgoing = {region: populations[region][-count:] for region in regions}
