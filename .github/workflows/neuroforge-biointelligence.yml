@@ -79,7 +79,7 @@ jobs:
                   })
                   print(f"{experiment:9} {strategy:20} {phase:9} mean={statistics.mean(values):.5f} sd={statistics.stdev(values):.5f} n={len(values)}")
           PY
-      - name: Run 10-seed global communication benchmark
+      - name: Run 30-seed global communication benchmark
         run: |
           python - <<'PY'
           import csv
@@ -98,7 +98,7 @@ jobs:
               "global_noisy_communication", "global_selective_trust",
           )
           regions = None
-          for seed in range(10):
+          for seed in range(30):
               rows = run_global_experiment(generations=20,
                                            population_per_region=12,
                                            episodes_per_agent=12,
@@ -115,7 +115,7 @@ jobs:
                   seed_region[(seed, strategy, region, phase)] = statistics.mean(values)
 
           aggregate = defaultdict(list)
-          for seed in range(10):
+          for seed in range(30):
               for strategy in strategies:
                   for phase in ("pre_shift", "post_shift"):
                       values = [seed_region[(seed, strategy, region, phase)] for region in regions]
@@ -155,7 +155,7 @@ jobs:
                                    "sd_across_seed_means": f"{statistics.stdev(values):.6f}",
                                    "n_seeds": len(values)})
 
-          # Paired seed-level differences vs isolation; t critical 2.262 for df=9.
+          # Paired seed-level differences vs isolation; t critical 2.045 for df=29.
           with Path("biointelligence_003_paired_effects.csv").open("w", newline="", encoding="utf-8") as f:
               fields = ["strategy", "region", "phase", "mean_difference_vs_isolated",
                         "sd_paired_difference", "ci95_low", "ci95_high", "n_paired_seeds"]
@@ -163,7 +163,7 @@ jobs:
               writer.writeheader()
               for (strategy, region, phase), values in sorted(paired_effects.items()):
                   mean = statistics.mean(values)
-                  margin = 2.262 * statistics.stdev(values) / (len(values) ** 0.5)
+                  margin = 2.045 * statistics.stdev(values) / (len(values) ** 0.5)
                   writer.writerow({"strategy": strategy, "region": region, "phase": phase,
                                    "mean_difference_vs_isolated": f"{mean:.6f}",
                                    "sd_paired_difference": f"{statistics.stdev(values):.6f}",
