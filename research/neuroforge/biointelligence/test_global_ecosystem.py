@@ -17,6 +17,7 @@ class GlobalEcosystemTests(unittest.TestCase):
         strategies = {
             "global_isolated", "global_migration_reset", "global_migration_memory",
             "global_communication", "global_broadcast", "global_random_peer",
+            "global_noisy_communication", "global_selective_trust",
         }
         self.assertEqual(len(rows), len(strategies) * len(GLOBAL_REGIONS) * 3)
         self.assertEqual({r["strategy"] for r in rows}, strategies)
@@ -27,7 +28,7 @@ class GlobalEcosystemTests(unittest.TestCase):
                                      episodes_per_agent=2, migration_fraction=0.3)
         self.assertTrue(all(r["population"] == 6 for r in rows))
 
-    def test_communication_conditions_are_deterministic(self):
+    def test_all_conditions_are_deterministic(self):
         first = run_global_experiment(generations=4, population_per_region=4,
                                       episodes_per_agent=3, seed=19)
         second = run_global_experiment(generations=4, population_per_region=4,
